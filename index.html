@@ -1444,7 +1444,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       set_detail_note_normal: "Sigue el recorrido con 5 m de margen y deja como mucho 100 m entre puntos. Copias de seguridad más pequeñas.",
       set_detail_note_alto: "Sigue el recorrido con 3 m de margen y deja como mucho 50 m entre puntos. Buen equilibrio entre precisión y tamaño.",
       set_detail_note_max: "Guarda todos los puntos del GPX. La copia de seguridad ocupa unas 2–3 veces más que en Alto.",
-      ficha_btn: "Ficha", ficha_btn_tip: "Ficha de la ruta: todo lo que se sabe de ella", ficha_moving: "En movimiento", ficha_total: "Tiempo total",
+      ficha_btn: "Ficha", ficha_btn_tip: "Ficha de la ruta: todo lo que se sabe de ella", ficha_btn_tip2: "Ficha de la ruta: todo lo que se sabe de ella (también con doble clic sobre la ruta)", ficha_moving: "En movimiento", ficha_total: "Tiempo total",
       ficha_stopped: d => `parado ${d}`, ficha_between: (a,b) => `entre ${a} y ${b} m`, ficha_with_tip: "Cambiar quién fue", ficha_badge_gain: g => `⛰️ <b>+${g} m</b>`, ficha_badge_new: n => `🧭 <b>${n}</b> por primera vez`, ficha_idx_note: "km equivalentes",
       ficha_rank_km_year: (r,y) => `<b>${r}ª</b> más larga de ${y}`, ficha_rank_gain_year: (r,y) => `<b>${r}ª</b> con más desnivel de ${y}`, ficha_rank_speed_year: (r,y) => `<b>${r}ª</b> más rápida de ${y}`,
       ficha_rank_km_all: r => `<b>${r}ª</b> más larga de todas`, ficha_rank_gain_all: r => `<b>${r}ª</b> con más desnivel de todas`,
@@ -1796,7 +1796,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       set_detail_note_normal: "Follows the course within 5 m and leaves at most 100 m between points. Smaller backups.",
       set_detail_note_alto: "Follows the course within 3 m and leaves at most 50 m between points. A good balance between precision and size.",
       set_detail_note_max: "Keeps every point in the GPX. Backups take about 2–3 times as much as on High.",
-      ficha_btn: "Details", ficha_btn_tip: "Route details: everything known about it", ficha_moving: "Moving", ficha_total: "Total time",
+      ficha_btn: "Details", ficha_btn_tip: "Route details: everything known about it", ficha_btn_tip2: "Route details: everything known about it (also by double-clicking the route)", ficha_moving: "Moving", ficha_total: "Total time",
       ficha_stopped: d => `stopped ${d}`, ficha_between: (a,b) => `between ${a} and ${b} m`, ficha_with_tip: "Change who came", ficha_badge_gain: g => `⛰️ <b>+${g} m</b>`, ficha_badge_new: n => `🧭 <b>${n}</b> for the first time`, ficha_idx_note: "equivalent km",
       ficha_rank_km_year: (r,y) => `<b>#${r}</b> longest of ${y}`, ficha_rank_gain_year: (r,y) => `<b>#${r}</b> most climbing of ${y}`, ficha_rank_speed_year: (r,y) => `<b>#${r}</b> fastest of ${y}`,
       ficha_rank_km_all: r => `<b>#${r}</b> longest overall`, ficha_rank_gain_all: r => `<b>#${r}</b> most climbing overall`,
@@ -3124,9 +3124,9 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <div class="rp-stats">${st}</div>
       <div class="rp-terrain">${terrain}</div>
       <div class="rp-actions">
+        <button class="primary popup-ficha-btn" data-id="${t.id}" title="${tr("ficha_btn_tip2")}">ⓘ ${tr("ficha_btn")}</button>
         <select class="popup-type-select" data-id="${t.id}" title="${tr("rp_type")}">${typeOptionsHtml(t.type)}</select>
         <input type="text" class="popup-type-new hidden" data-id="${t.id}" placeholder="${tr("new_type_ph")}">
-        <button class="ghost popup-ficha-btn" data-id="${t.id}" title="${tr("ficha_btn_tip")}">${tr("ficha_btn")}</button>
         ${PEOPLE.length ? `<button class="ghost popup-people-btn" data-id="${escH(t.id)}" title="${escH(tr("pp_btn_tip"))}" aria-label="${escH(tr("pp_btn_tip"))}">👥</button>` : ""}
         <button class="ghost popup-rename-btn" data-id="${t.id}" title="${tr("rename")}">✎</button>
         <button class="ghost popup-surf-btn" data-id="${t.id}" ${busy ? "disabled" : ""} title="${tr(t.surface ? "surf_reanalyze" : "surf_analyze")}">${surfLabel}</button>
@@ -3138,6 +3138,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
     els("routeHead").innerHTML = routeHeadHtml(t);
   }
 
+  let fitTimer = null;
   function selectRoute(line, t, noZoom){
     if(selectedLine !== line) clearFichaLayer();   // el trozo marcado desde la ficha es de la ruta seleccionada
     if(selectedLine && selectedLine !== line) selectedLine.setStyle(selectedLine._baseStyle);
@@ -3566,7 +3567,11 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
         line._project = cullProject;
         line._full = line.getLatLngs();
         line._id = t.id; line._t = t; line._src = t.pts;
-        line.on("click", () => selectRoute(line, t));
+        // (0.101) clic: se selecciona al momento y el encuadre se retrasa un poco, para que un doble clic caiga aún
+        // sobre la ruta; doble clic: abre la ficha (sin el zoom del mapa ni el encuadre)
+        line.on("click", () => { selectRoute(line, line._t, true); clearTimeout(fitTimer);
+          if(FIT_ON_SELECT) fitTimer = setTimeout(() => { if(selectedLine === line && els("fichaModal").classList.contains("hidden")) zoomToRoute(line); }, 320); });
+        line.on("dblclick", e => { L.DomEvent.stopPropagation(e); clearTimeout(fitTimer); openFicha(line._id, null); });
         line.on("mouseover", () => { if(line !== selectedLine) line.setStyle({ weight:routeWeight + 2.5, opacity:Math.min(1, line._baseStyle.opacity+0.3) }); });
         line.on("mouseout", () => { if(line !== selectedLine) line.setStyle(line._baseStyle); });
         lineCache.set(t.id, line);
@@ -4202,7 +4207,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <ul>
         <li>El <strong>icono de capas</strong> (arriba a la derecha) cambia el fondo del mapa y enciende o apaga las rutas y la capa de densidad (heatmap).</li>
         <li>Donde se juntan varias rutas, las <strong>más recientes se pintan encima</strong>; la que pinchas queda siempre por encima de todas.</li>
-        <li><strong>Pincha una ruta</strong> y se abre abajo su ventana: nombre, fecha y tipo; km, desnivel, tiempo, velocidad e índice de dificultad; el terreno; y los botones para cambiar el tipo, ver su <strong>Ficha</strong>, renombrar (✎), analizar el terreno (↻), borrarla de la app (🗑) y cerrar (✕).</li>
+        <li><strong>Pincha una ruta</strong> y se abre abajo su ventana: nombre, fecha y tipo; km, desnivel, tiempo, velocidad e índice de dificultad; el terreno; y los botones para cambiar el tipo, ver su <strong>Ficha</strong> (el primer botón; también con doble clic sobre la ruta), renombrar (✎), analizar el terreno (↻), borrarla de la app (🗑) y cerrar (✕).</li>
         <li>La <strong>Ficha</strong> junta todo lo que se sabe de la ruta: km, desnivel (y entre qué altitudes), tiempo en movimiento y total (y parado) e índice; al lado, un círculo con el reparto del terreno (% y km de asfalto, pista y senda); y debajo sus logros: 🏆 puestos (por ejemplo «3ª más larga de 2024»), ⛰ desnivel de 1.000 m o más y 🧭 cuántas subidas, bajadas o tramos hiciste por primera vez. Debajo, <strong>por dónde pasaste</strong>, en orden: las subidas y bajadas de Sitios y los tramos de Caminos y sendas, con el km, el tiempo desde la salida, tu tiempo y su puesto entre todas las veces (las subidas casi iguales a altos cercanos van en una fila). Encima de la lista, un <strong>mapa pequeño</strong> (con el mismo fondo que el mapa grande) y el <strong>perfil</strong> con cada trozo coloreado: al pasar el ratón (o el dedo) por el perfil ves el km, la altitud y la hora, dónde estás en el mapa pequeño y qué filas corresponden; al pasar el ratón por una fila, su trozo se ilumina en el perfil y en el mapa pequeño. Pincha una fila para verla marcada en el mapa grande. Al bajar por la lista, el mapa pequeño y el perfil se quedan fijos arriba para que no los pierdas de vista (en el móvil, solo el mapa). Con <em>Compartir</em> (arriba) guardas la ficha como página web, un archivo .html que puedes enviar: quien lo abra ve los datos, el mapa con su fondo (necesita internet), el perfil y la lista, enlazados como aquí, y un botón <em>Descargar GPX</em> con el recorrido, sus altitudes y sus horas de paso. Las horas solo están en las rutas cargadas desde la versión 0.68 (la ficha muestra entonces la hora de salida junto a la fecha); para las anteriores, vuelve a cargar sus GPX: se actualizan conservando el nombre, el tipo y el terreno. Al final, las <strong>rutas parecidas</strong>: las que comparten más subidas, bajadas y tramos, cada una con un dibujo pequeño de su recorrido; pincha una para ver su ficha. Para ver por dónde pasa hay que haber buscado antes en Sitios y en Caminos y sendas. También se abre con ⓘ junto al nombre en la Tabla y en el Top 10, y junto a la fecha en las listas de veces de Sitios y de Caminos y sendas; al cerrarla vuelves a donde estabas.</li>
         <li><strong>Con quién</strong>: si has creado personas en ⚙ → Personas, el botón 👥 de la ventana de la ruta muestra unas chapas para marcar quién fue contigo, y la Ficha las muestra en la línea de la fecha («· con Eva ✎»; ✎ o 👥 despliega las chapas para cambiarlo). Debajo del tipo se lee «con Eva y Ari». Las personas no salen nunca en la ficha compartida.</li>
         <li>Los <strong>puestos</strong> de la Ficha, los tiempos de cada subida, bajada o tramo y las rutas parecidas solo se comparan con rutas del <strong>mismo grupo</strong> de actividad (Bici, E-bike, A pie…; ver ⚙ → Grupos): una caminata no compite con una salida en bici.</li>
@@ -4324,7 +4329,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <ul>
         <li>The <strong>layers icon</strong> (top right) changes the background map and turns the routes and the density layer (heatmap) on or off.</li>
         <li>Where several routes overlap, the <strong>most recent ones are drawn on top</strong>; the one you click always stays above all of them.</li>
-        <li><strong>Click a route</strong> to open its panel at the bottom: name, date and type; km, gain, time, speed and difficulty index; terrain; and buttons to change the type, open its <strong>Details</strong>, rename (✎), analyze terrain (↻), remove it from the app (🗑) and close (✕).</li>
+        <li><strong>Click a route</strong> to open its panel at the bottom: name, date and type; km, gain, time, speed and difficulty index; terrain; and buttons to change the type, open its <strong>Details</strong> (the first button; also by double-clicking the route), rename (✎), analyze terrain (↻), remove it from the app (🗑) and close (✕).</li>
         <li><strong>Details</strong> gathers everything known about the route: km, gain (and between which altitudes), moving and total time (and stopped time) and index; next to them, a ring with the terrain split (% and km of asphalt, track and trail); and below, its achievements: 🏆 rankings (e.g. "#3 longest of 2024"), ⛰ gain of 1,000 m or more and 🧭 how many climbs, descents or stretches you did for the first time. Below, <strong>where you rode</strong>, in order: the climbs and descents from Places and the stretches from Tracks and trails, with the km, the time since the start, your time and its rank among all passes (nearly identical climbs to nearby tops share one row). Above the list, a <strong>small map</strong> (with the same background as the main map) and the <strong>profile</strong> with each stretch colored: hovering (or dragging a finger) over the profile shows the km, altitude and time, where you are on the small map and which rows match; hovering a row lights up its stretch on the profile and the small map. Click a row to see it marked on the main map. As you scroll down the list, the small map and the profile stay fixed at the top so you don't lose sight of them (on mobile, only the map). With <em>Share</em> (at the top) you save the details as a web page, an .html file you can send: whoever opens it sees the data, the map with its background (needs internet), the profile and the list, linked as here, and a <em>Download GPX</em> button with the track, its altitudes and its pass times. Times are only in routes loaded from version 0.68 on (the details then show the start time next to the date); for older ones, load their GPX files again: they are updated keeping the name, type and terrain. At the end, <strong>similar routes</strong>: those sharing the most climbs, descents and stretches, each with a small drawing of its course; click one to see its details. Places and Tracks and trails must have been searched first. It also opens with ⓘ next to the name in the Table and the Top 10, and next to the date in the lists of passes in Places and in Tracks and trails; closing it takes you back where you were.</li>
         <li><strong>Who with</strong>: if you have created people in ⚙ → People, the 👥 button in the route window shows chips to tick who came with you, and the Details show them on the date line (“· with Eva ✎”; ✎ or 👥 opens the chips to change it). Under the type you can read “with Eva and Ari”. People never appear in a shared details page.</li>
         <li>The Details <strong>rankings</strong>, the times of each climb, descent or stretch and the similar routes are only compared with routes of the <strong>same activity group</strong> (Bike, E-bike, On foot…; see ⚙ → Groups): a walk doesn't compete with a bike ride.</li>
@@ -4439,7 +4444,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
   // ---------- Quiénes somos / About ----------
   // Versión de la app: se sube (0.4 → 0.5 → …) y se pone la fecha del día cada vez que se genera un HTML nuevo.
   // Versiones 0.x mientras la app no se publique.
-  const APP_VERSION = "0.100", APP_VERSION_DATE = "2026-11-10";
+  const APP_VERSION = "0.101", APP_VERSION_DATE = "2026-11-29";
   const APP_AUTHOR = "Angel Herrero", APP_EMAIL = "angelherreropla@gmail.com";
   const ABOUT_HTML = {
     es: () => `
