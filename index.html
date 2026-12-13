@@ -4526,7 +4526,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
   // ---------- Quiénes somos / About ----------
   // Versión de la app: se sube (0.4 → 0.5 → …) y se pone la fecha del día cada vez que se genera un HTML nuevo.
   // Versiones 0.x mientras la app no se publique.
-  const APP_VERSION = "0.102", APP_VERSION_DATE = "2026-12-13";
+  const APP_VERSION = "0.103", APP_VERSION_DATE = "2026-12-13";
   const APP_AUTHOR = "Angel Herrero", APP_EMAIL = "angelherreropla@gmail.com";
   const ABOUT_HTML = {
     es: () => `
@@ -8070,6 +8070,14 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
     if(flyBearing == null || jump) flyBearing = target;
     else flyBearing = (flyBearing + flyAng(flyBearing, target) * 0.04 + 360) % 360;   // giro suave
     flyMap.jumpTo({ center:[p.lon, p.lat], zoom:c.zoom, pitch:c.pitch, bearing: c.pitch ? (flyBearing + flyTurn) % 360 : 0 });
+    // (0.103) altura del centro: MapLibre 4.7 la deja fijada tras el primer encuadre (fitBounds) y, con el relieve, el
+    // punto se salía de la pantalla al subir o bajar. Se pone en cada fotograma: la del relieve si ya está cargado,
+    // y si no, la altitud del GPS de la ruta.
+    if(flyMap.terrain){
+      const tr = flyMap.transform, dem = flyMap.terrain.getElevationForLngLatZoom(maplibregl.LngLat.convert([p.lon, p.lat]), tr.tileZoom);
+      flyMap._elevationFreeze = true;
+      tr.elevation = dem || p.ele * FLY.exag;
+    }
     flyMarker.setLngLat([p.lon, p.lat]);
     flyPaint(); flyHud(p);
   }
