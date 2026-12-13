@@ -211,6 +211,7 @@ body.no-tracks aside#sidebar, body.no-tracks #btnFilters{ display:none !importan
   .fly-top{ flex-direction:column; } .fly-title{ max-width:100%; } .fly-hud{ margin-left:0; grid-template-columns:repeat(2, auto); } .fly-hud b{ font-size:15px; }
   .popup-fly-btn .fly-lbl, #fichaFly .fly-lbl{ display:none; }
   .fly-close{ position:fixed; right:10px; top:12px; } .fly-overlay .maplibregl-ctrl-top-right{ top:54px; }
+  .fly-ctrls label{ max-width:100%; min-width:0; } .fly-ctrls select{ max-width:100%; min-width:0; text-overflow:ellipsis; }
   .fly-ctrls input[type=range]{ width:80px; } #flyProf{ height:60px; } .fly-bottom > .fly-note{ display:none; }
 }
 .modal{ width:320px; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:18px; }
@@ -1506,6 +1507,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       set_detail_note_alto: "Sigue el recorrido con 3 m de margen y deja como mucho 50 m entre puntos. Buen equilibrio entre precisión y tamaño.",
       set_detail_note_max: "Guarda todos los puntos del GPX. La copia de seguridad ocupa unas 2–3 veces más que en Alto.",
       fly_btn: "✈ Sobrevolar", fly_lbl: "Sobrevolar", fly_tip: "Sobrevolar la ruta en 3D, sobre el relieve", fly_play: "▶ Volar", fly_pause: "⏸ Pausa", fly_restart: "Volver al principio",
+      fly_real: x => `Ritmo real ×${x}`, fly_real_tip: "La ruta tiene tiempos: el vuelo sigue tu ritmo real, acelerado (las paradas se saltan)", fly_const_tip: "La ruta no tiene tiempos: el vuelo va a velocidad constante",
       fly_speed: "Velocidad", fly_sp0: "Muy lenta", fly_sp1: "Lenta", fly_sp2: "Normal", fly_sp3: "Rápida", fly_sp4: "Muy rápida",
       fly_cam: "Cámara", fly_cam_near: "Cerca", fly_cam_mid: "Media", fly_cam_far: "Lejos", fly_cam_top: "Desde arriba", fly_base: "Fondo", fly_exag: "Relieve",
       fly_ele: "Altitud", fly_up: "Desnivel +", fly_time: "Tiempo", fly_dur: d => `El vuelo dura unos ${d}`,
@@ -1866,6 +1868,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       set_detail_note_alto: "Follows the course within 3 m and leaves at most 50 m between points. A good balance between precision and size.",
       set_detail_note_max: "Keeps every point in the GPX. Backups take about 2–3 times as much as on High.",
       fly_btn: "✈ Fly over", fly_lbl: "Fly over", fly_tip: "Fly over the route in 3D, over the terrain", fly_play: "▶ Fly", fly_pause: "⏸ Pause", fly_restart: "Back to the start",
+      fly_real: x => `Real pace ×${x}`, fly_real_tip: "The route has times: the flight follows your real pace, sped up (stops are skipped)", fly_const_tip: "The route has no times: the flight goes at a constant speed",
       fly_speed: "Speed", fly_sp0: "Very slow", fly_sp1: "Slow", fly_sp2: "Normal", fly_sp3: "Fast", fly_sp4: "Very fast",
       fly_cam: "Camera", fly_cam_near: "Close", fly_cam_mid: "Medium", fly_cam_far: "Far", fly_cam_top: "From above", fly_base: "Background", fly_exag: "Relief",
       fly_ele: "Altitude", fly_up: "Gain", fly_time: "Time", fly_dur: d => `The flight takes about ${d}`,
@@ -2124,6 +2127,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
     renderHelp();
     geoI18n();
     try{ els("wlLang").textContent = tr("wl_lang"); updateOnboard(); }catch(e){}
+    try{ if(flyR) flySpeedOpts(); }catch(e){}
     if(!els("aboutModal").classList.contains("hidden")) renderAbout();
     if(!els("settingsModal").classList.contains("hidden")) renderTypesPane();
     updateZoneUi();
@@ -4285,7 +4289,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <ul>
         <li>El <strong>icono de capas</strong> (arriba a la derecha) cambia el fondo del mapa y enciende o apaga las rutas y la capa de densidad (heatmap).</li>
         <li>Donde se juntan varias rutas, las <strong>más recientes se pintan encima</strong>; la que pinchas queda siempre por encima de todas.</li>
-        <li><strong>Sobrevolar</strong> (✈, en la ventana de la ruta y en su Ficha): abre la ruta en 3D, sobre el relieve, y la cámara la recorre como en Google Earth. Puedes elegir la velocidad, la cámara (cerca, media, lejos o desde arriba), el fondo (satélite, topográfico, ciclista u OpenStreetMap) y cuánto se exagera el relieve, y saltar a cualquier punto pinchando en el perfil. Mientras vuela, + y − (o la rueda del ratón) acercan o alejan la cámara, arrastrando giras o inclinas la vista, y la brújula vuelve a mirar hacia delante; el zoom y la inclinación se mantienen hasta que cambias de cámara o vuelves al principio (⏮). La barra espaciadora vuela o para; Escape lo cierra. Necesita conexión: la primera vez descarga el mapa 3D (MapLibre).</li>
+        <li><strong>Sobrevolar</strong> (✈, en la ventana de la ruta y en su Ficha): abre la ruta en 3D, sobre el relieve, y la cámara la recorre como en Google Earth. Si la ruta tiene tiempos, el vuelo sigue tu ritmo real, acelerado (×30 a ×480): va más despacio en las subidas y más rápido en las bajadas, y las paradas se saltan; si no los tiene, va a velocidad constante. Puedes elegir la velocidad, la cámara (cerca, media, lejos o desde arriba), el fondo (satélite, topográfico, ciclista u OpenStreetMap) y cuánto se exagera el relieve, y saltar a cualquier punto pinchando en el perfil. Mientras vuela, + y − (o la rueda del ratón) acercan o alejan la cámara, arrastrando giras o inclinas la vista, y la brújula vuelve a mirar hacia delante; el zoom y la inclinación se mantienen hasta que cambias de cámara o vuelves al principio (⏮). La barra espaciadora vuela o para; Escape lo cierra. Necesita conexión: la primera vez descarga el mapa 3D (MapLibre).</li>
         <li><strong>Pincha una ruta</strong> y se abre abajo su ventana: nombre, fecha y tipo; km, desnivel, tiempo, velocidad e índice de dificultad; el terreno; y los botones para cambiar el tipo, ver su <strong>Ficha</strong> (el primer botón; también con doble clic sobre la ruta), renombrar (✎), analizar el terreno (↻), borrarla de la app (🗑) y cerrar (✕).</li>
         <li>La <strong>Ficha</strong> junta todo lo que se sabe de la ruta: km, desnivel (y entre qué altitudes), tiempo en movimiento y total (y parado) e índice; al lado, un círculo con el reparto del terreno (% y km de asfalto, pista y senda); y debajo sus logros: 🏆 puestos (por ejemplo «3ª más larga de 2024»), ⛰ desnivel de 1.000 m o más y 🧭 cuántas subidas, bajadas o tramos hiciste por primera vez. Debajo, <strong>por dónde pasaste</strong>, en orden: las subidas y bajadas de Sitios y los tramos de Caminos y sendas, con el km, el tiempo desde la salida, tu tiempo y su puesto entre todas las veces (las subidas casi iguales a altos cercanos van en una fila). Encima de la lista, un <strong>mapa pequeño</strong> (con el mismo fondo que el mapa grande) y el <strong>perfil</strong> con cada trozo coloreado: al pasar el ratón (o el dedo) por el perfil ves el km, la altitud y la hora, dónde estás en el mapa pequeño y qué filas corresponden; al pasar el ratón por una fila, su trozo se ilumina en el perfil y en el mapa pequeño. Pincha una fila para verla marcada en el mapa grande. Al bajar por la lista, el mapa pequeño y el perfil se quedan fijos arriba para que no los pierdas de vista (en el móvil, solo el mapa). Con <em>Compartir</em> (arriba) guardas la ficha como página web, un archivo .html que puedes enviar: quien lo abra ve los datos, el mapa con su fondo (necesita internet), el perfil y la lista, enlazados como aquí, y un botón <em>Descargar GPX</em> con el recorrido, sus altitudes y sus horas de paso. Las horas solo están en las rutas cargadas desde la versión 0.68 (la ficha muestra entonces la hora de salida junto a la fecha); para las anteriores, vuelve a cargar sus GPX: se actualizan conservando el nombre, el tipo y el terreno. Al final, las <strong>rutas parecidas</strong>: las que comparten más subidas, bajadas y tramos, cada una con un dibujo pequeño de su recorrido; pincha una para ver su ficha. Para ver por dónde pasa hay que haber buscado antes en Sitios y en Caminos y sendas. También se abre con ⓘ junto al nombre en la Tabla y en el Top 10, y junto a la fecha en las listas de veces de Sitios y de Caminos y sendas; al cerrarla vuelves a donde estabas.</li>
         <li><strong>Con quién</strong>: si has creado personas en ⚙ → Personas, el botón 👥 de la ventana de la ruta muestra unas chapas para marcar quién fue contigo, y la Ficha las muestra en la línea de la fecha («· con Eva ✎»; ✎ o 👥 despliega las chapas para cambiarlo). Debajo del tipo se lee «con Eva y Ari». Las personas no salen nunca en la ficha compartida.</li>
@@ -4409,7 +4413,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <ul>
         <li>The <strong>layers icon</strong> (top right) changes the background map and turns the routes and the density layer (heatmap) on or off.</li>
         <li>Where several routes overlap, the <strong>most recent ones are drawn on top</strong>; the one you click always stays above all of them.</li>
-        <li><strong>Fly over</strong> (✈, in the route panel and in its Details): opens the route in 3D, over the terrain, and the camera follows it as in Google Earth. You can choose the speed, the camera (close, medium, far or from above), the background (satellite, topographic, cycling or OpenStreetMap) and how much the relief is exaggerated, and jump to any point by clicking on the profile. While flying, + and − (or the mouse wheel) move the camera closer or further, dragging turns or tilts the view, and the compass looks ahead again; zoom and tilt stay until you change the camera or go back to the start (⏮). The space bar flies or stops; Escape closes it. It needs a connection: the first time it downloads the 3D map (MapLibre).</li>
+        <li><strong>Fly over</strong> (✈, in the route panel and in its Details): opens the route in 3D, over the terrain, and the camera follows it as in Google Earth. If the route has times, the flight follows your real pace, sped up (×30 to ×480): slower on climbs and faster on descents, and stops are skipped; if it has none, it goes at a constant speed. You can choose the speed, the camera (close, medium, far or from above), the background (satellite, topographic, cycling or OpenStreetMap) and how much the relief is exaggerated, and jump to any point by clicking on the profile. While flying, + and − (or the mouse wheel) move the camera closer or further, dragging turns or tilts the view, and the compass looks ahead again; zoom and tilt stay until you change the camera or go back to the start (⏮). The space bar flies or stops; Escape closes it. It needs a connection: the first time it downloads the 3D map (MapLibre).</li>
         <li><strong>Click a route</strong> to open its panel at the bottom: name, date and type; km, gain, time, speed and difficulty index; terrain; and buttons to change the type, open its <strong>Details</strong> (the first button; also by double-clicking the route), rename (✎), analyze terrain (↻), remove it from the app (🗑) and close (✕).</li>
         <li><strong>Details</strong> gathers everything known about the route: km, gain (and between which altitudes), moving and total time (and stopped time) and index; next to them, a ring with the terrain split (% and km of asphalt, track and trail); and below, its achievements: 🏆 rankings (e.g. "#3 longest of 2024"), ⛰ gain of 1,000 m or more and 🧭 how many climbs, descents or stretches you did for the first time. Below, <strong>where you rode</strong>, in order: the climbs and descents from Places and the stretches from Tracks and trails, with the km, the time since the start, your time and its rank among all passes (nearly identical climbs to nearby tops share one row). Above the list, a <strong>small map</strong> (with the same background as the main map) and the <strong>profile</strong> with each stretch colored: hovering (or dragging a finger) over the profile shows the km, altitude and time, where you are on the small map and which rows match; hovering a row lights up its stretch on the profile and the small map. Click a row to see it marked on the main map. As you scroll down the list, the small map and the profile stay fixed at the top so you don't lose sight of them (on mobile, only the map). With <em>Share</em> (at the top) you save the details as a web page, an .html file you can send: whoever opens it sees the data, the map with its background (needs internet), the profile and the list, linked as here, and a <em>Download GPX</em> button with the track, its altitudes and its pass times. Times are only in routes loaded from version 0.68 on (the details then show the start time next to the date); for older ones, load their GPX files again: they are updated keeping the name, type and terrain. At the end, <strong>similar routes</strong>: those sharing the most climbs, descents and stretches, each with a small drawing of its course; click one to see its details. Places and Tracks and trails must have been searched first. It also opens with ⓘ next to the name in the Table and the Top 10, and next to the date in the lists of passes in Places and in Tracks and trails; closing it takes you back where you were.</li>
         <li><strong>Who with</strong>: if you have created people in ⚙ → People, the 👥 button in the route window shows chips to tick who came with you, and the Details show them on the date line (“· with Eva ✎”; ✎ or 👥 opens the chips to change it). Under the type you can read “with Eva and Ari”. People never appear in a shared details page.</li>
@@ -4526,7 +4530,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
   // ---------- Quiénes somos / About ----------
   // Versión de la app: se sube (0.4 → 0.5 → …) y se pone la fecha del día cada vez que se genera un HTML nuevo.
   // Versiones 0.x mientras la app no se publique.
-  const APP_VERSION = "0.104", APP_VERSION_DATE = "2026-12-13";
+  const APP_VERSION = "0.105", APP_VERSION_DATE = "2026-12-13";
   const APP_AUTHOR = "Angel Herrero", APP_EMAIL = "angelherreropla@gmail.com";
   const ABOUT_HTML = {
     es: () => `
@@ -7961,7 +7965,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
     osm:    { tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], maxzoom:19, attribution:"© OpenStreetMap contributors" },
   };
   const FLY_CAM = { near:{ zoom:15.6, pitch:68, ahead:250 }, mid:{ zoom:14.6, pitch:62, ahead:450 }, far:{ zoom:13.6, pitch:55, ahead:800 }, top:{ zoom:14.2, pitch:0, ahead:450 } };
-  let FLY = (() => { try{ return { speed:0.3, cam:"mid", base:"sat", exag:1.4, ...JSON.parse(lsGet("heatmap-fly", "{}")) }; }catch(e){ return { speed:0.3, cam:"mid", base:"sat", exag:1.4 }; } })();
+  let FLY = (() => { try{ return { speed:0.3, mult:60, cam:"mid", base:"sat", exag:1.4, ...JSON.parse(lsGet("heatmap-fly", "{}")) }; }catch(e){ return { speed:0.3, mult:60, cam:"mid", base:"sat", exag:1.4 }; } })();
   const flySave = () => lsSet("heatmap-fly", JSON.stringify(FLY));
   let flyLibP = null, flyMap = null, flyR = null, flyPos = 0, flyPlaying = false, flyLast = 0, flyBearing = null, flyTurn = 0, flyMarker = null, flyLoaded = false;
   // (0.104) ajustes del usuario durante el vuelo, sobre la cámara elegida: zoom (+ −, rueda, pellizco) e inclinación
@@ -7997,7 +8001,59 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
     if(out.length < 2) return null;
     const up = new Float64Array(out.length); let acc = 0, ref = out[0][2];
     for(let i=1;i<out.length;i++){ const dd = out[i][2] - ref; if(Math.abs(dd) >= 3){ if(dd > 0) acc += dd; ref = out[i][2]; } up[i] = acc; }
-    return { t, pts:out, up, tot: out[out.length-1][3] - out[0][3], m0: out[0][3], hasT: out.some(q => q[4] != null) };
+    const R = { t, pts:out, up, tot: out[out.length-1][3] - out[0][3], m0: out[0][3], hasT: out.some(q => q[4] != null), E:null, Etot:0 };
+    flyRealTime(R);
+    return R;
+  }
+  // (0.105) ritmo real: tiempo "en movimiento" acumulado en cada punto (R.E, segundos). Las paradas (< 2 km/h) cuentan
+  // como si se fuera a 2 km/h, y la velocidad se promedia en ±50 m para que la cámara no dé tirones por el GPS.
+  // Solo si al menos la mitad de los puntos tienen hora y el tiempo total es razonable; si no, R.E = null (constante).
+  const FLY_VMIN = 2 / 3.6, FLY_MULTS = [30, 60, 120, 240, 480];
+  function flyRealTime(R){
+    const P = R.pts, n = P.length;
+    if(P.filter(q => q[4] != null).length < n / 2) return;
+    const dm = new Float64Array(n), dt = new Float64Array(n); let mv = 0, tv = 0;
+    for(let i=1;i<n;i++){
+      dm[i] = Math.max(0, P[i][3] - P[i-1][3]);
+      const a = P[i-1][4], b = P[i][4];
+      dt[i] = a != null && b != null && b >= a ? Math.max(b - a, dm[i] ? 0.5 : 0) : -1;   // -1 = sin hora en ese tramo
+      if(dt[i] >= 0){ dt[i] = Math.min(dt[i], dm[i] / FLY_VMIN); if(dt[i] > 0){ mv += dm[i]; tv += dt[i]; } }
+    }
+    if(tv < 60 || !mv) return;
+    const vAvg = mv / tv;
+    for(let i=1;i<n;i++) if(dt[i] < 0 || (!dt[i] && dm[i])) dt[i] = dm[i] / vAvg;
+    // velocidad suavizada: distancia / tiempo en una ventana de ±50 m alrededor de cada tramo
+    const E = new Float64Array(n); let lo = 1, hi = 1, sm = 0, st = 0;
+    for(let i=1;i<n;i++){
+      const c = (P[i][3] + P[i-1][3]) / 2;
+      while(hi < n && P[hi-1][3] <= c + 50){ sm += dm[hi]; st += dt[hi]; hi++; }
+      while(lo < hi && P[lo][3] < c - 50){ sm -= dm[lo]; st -= dt[lo]; lo++; }
+      const v = st > 0 && sm > 0 ? sm / st : vAvg;
+      E[i] = E[i-1] + (dm[i] ? dm[i] / v : 0);
+    }
+    R.E = E; R.Etot = E[n-1];
+  }
+  // posición (m desde el inicio) ↔ tiempo efectivo (s), interpolando en R.E
+  function flyMtoE(m){
+    const P = flyR.pts, E = flyR.E; m = Math.max(0, Math.min(flyR.tot, m)) + flyR.m0;
+    let lo = 0, hi = P.length-1; while(hi - lo > 1){ const mid = (lo+hi) >> 1; if(P[mid][3] <= m) lo = mid; else hi = mid; }
+    const f = P[hi][3] > P[lo][3] ? (m - P[lo][3]) / (P[hi][3] - P[lo][3]) : 0;
+    return E[lo] + (E[hi] - E[lo]) * f;
+  }
+  function flyEtoM(e){
+    const P = flyR.pts, E = flyR.E; e = Math.max(0, Math.min(flyR.Etot, e));
+    let lo = 0, hi = P.length-1; while(hi - lo > 1){ const mid = (lo+hi) >> 1; if(E[mid] <= e) lo = mid; else hi = mid; }
+    const f = E[hi] > E[lo] ? (e - E[lo]) / (E[hi] - E[lo]) : 0;
+    return P[lo][3] + (P[hi][3] - P[lo][3]) * f - flyR.m0;
+  }
+  // desplegable de velocidad según la ruta: ritmo real (×30…×480) si tiene tiempos; si no, las velocidades constantes
+  function flySpeedOpts(){
+    const sel = els("flySpeed"), real = !!flyR.E;
+    if(real) sel.innerHTML = FLY_MULTS.map(x => `<option value="${x}">${tr("fly_real", x)}</option>`).join("");
+    else sel.innerHTML = ["0.08","0.15","0.3","0.6","1.2"].map((v, i) => `<option value="${v}">${tr("fly_sp" + i)}</option>`).join("");
+    if(real && !FLY_MULTS.includes(+FLY.mult)) FLY.mult = 60;
+    sel.value = real ? String(FLY.mult) : String(FLY.speed);
+    sel.title = tr(real ? "fly_real_tip" : "fly_const_tip");
   }
   function flyAt(m){
     const P = flyR.pts; m = Math.max(0, Math.min(flyR.tot, m)) + flyR.m0;
@@ -8067,7 +8123,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <text x="6" y="14" fill="#9aa6bd" font-size="11">${nf(hi)} m</text><text x="6" y="${H-6}" fill="#9aa6bd" font-size="11">${nf(lo)} m</text>
       <line id="flyProfCur" x1="0" x2="0" y1="0" y2="${H}" stroke="#ffd166" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
   }
-  function flyDur(){ const s = flyR.tot / 1000 / FLY.speed; els("flyDur").textContent = tr("fly_dur", s >= 60 ? Math.floor(s/60) + " min " + Math.round(s % 60) + " s" : Math.round(s) + " s"); }
+  function flyDur(){ const s = flyR.E ? flyR.Etot / FLY.mult : flyR.tot / 1000 / FLY.speed; els("flyDur").textContent = tr("fly_dur", s >= 60 ? Math.floor(s/60) + " min " + Math.round(s % 60) + " s" : Math.round(s) + " s"); }
   function flyFrame(jump){
     const p = flyAt(flyPos), c = FLY_CAM[FLY.cam] || FLY_CAM.mid, q = flyAt(flyPos + c.ahead);
     const target = (q.lon === p.lon && q.lat === p.lat) ? (flyBearing ?? 0) : flyBearingTo(p, q);
@@ -8094,7 +8150,8 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
   function flyTick(ts){
     if(!flyPlaying) return;
     const dt = flyLast ? Math.min(0.25, (ts - flyLast) / 1000) : 0; flyLast = ts;
-    flyPos += FLY.speed * 1000 * dt;
+    if(flyR.E) flyPos = flyEtoM(flyMtoE(flyPos) + FLY.mult * dt);
+    else flyPos += FLY.speed * 1000 * dt;
     if(flyPos >= flyR.tot){ flyPos = flyR.tot; flySetPlaying(false); }
     flyFrame(false);
     if(flyPlaying) requestAnimationFrame(flyTick);
@@ -8111,7 +8168,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
     els("flyName").textContent = t.name;
     els("flySub").textContent = [fmtDate(t.date), fmtKm(flyR.tot/1000) + " km", "+" + nf(flyR.up[flyR.up.length-1]) + " m", flyR.hasT ? flyHM(flyR.pts[flyR.pts.length-1][4]) + " h" : ""].filter(Boolean).join(" · ");
     els("flyPlay").textContent = tr("fly_play"); els("flyPlay").disabled = true;
-    els("flySpeed").value = String(FLY.speed); els("flyCam").value = FLY.cam; els("flyBase").value = FLY.base;
+    flySpeedOpts(); els("flyCam").value = FLY.cam; els("flyBase").value = FLY.base;
     els("flyExag").value = FLY.exag; els("flyExagV").textContent = "×" + nf(FLY.exag, 1);
     flyProfile(); flyDur(); flyHud(flyAt(0));
     if(!flyWebGL()){ flyMsg(tr("fly_err_webgl")); return; }
@@ -8153,7 +8210,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
   els("flyClose").addEventListener("click", closeFlyover);
   els("flyPlay").addEventListener("click", () => { if(flyR && flyMap && flyLoaded) flySetPlaying(!flyPlaying); });
   els("flyRestart").addEventListener("click", () => { if(!flyLoaded) return; flyPos = 0; flyBearing = null; flyTurn = 0; flyAdjReset(); flyFrame(true); });
-  els("flySpeed").addEventListener("change", e => { FLY.speed = +e.target.value; flySave(); flyDur(); });
+  els("flySpeed").addEventListener("change", e => { if(flyR && flyR.E) FLY.mult = +e.target.value; else FLY.speed = +e.target.value; flySave(); flyDur(); });
   els("flyCam").addEventListener("change", e => { FLY.cam = e.target.value; flySave(); flyAdjReset(); if(flyLoaded && !flyPlaying) flyFrame(true); });
   els("flyBase").addEventListener("change", e => {
     FLY.base = e.target.value; flySave(); if(!flyLoaded) return;
