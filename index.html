@@ -183,6 +183,36 @@ body.no-tracks aside#sidebar, body.no-tracks #btnFilters{ display:none !importan
 .hint-acts{ display:inline-flex; gap:8px; flex-wrap:wrap; }
 .hidden{ display:none !important; }
 .modal-overlay{ position:fixed; inset:0; background:rgba(4,8,6,.65); z-index:2000; display:flex; align-items:center; justify-content:center; }
+/* (0.102) sobrevuelo 3D */
+.fly-lbl{ margin-left:5px; }
+.fly-overlay{ position:fixed; inset:0; z-index:3000; background:#8fb3d9; }
+.fly-overlay.hidden{ display:none; }
+#flyMap{ position:absolute; inset:0; }
+.fly-card{ background:color-mix(in srgb, var(--panel) 90%, transparent); border:1px solid var(--line); border-radius:12px; padding:10px 14px; box-shadow:0 8px 24px rgba(0,0,0,.35); color:var(--text); }
+.fly-top{ position:absolute; left:12px; top:12px; right:56px; display:flex; gap:10px; align-items:flex-start; pointer-events:none; }
+.fly-top > *{ pointer-events:auto; }
+.fly-title{ min-width:0; } .fly-title b{ display:block; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .fly-title span{ color:var(--text-dim); font-size:12.5px; }
+.fly-hud{ margin-left:auto; display:grid; grid-template-columns:repeat(4, auto); gap:2px 18px; }
+.fly-hud span{ display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:var(--text-dim); }
+.fly-hud b{ font-size:18px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.fly-close{ font-size:16px; padding:8px 12px; cursor:pointer; }
+.fly-bottom{ position:absolute; left:12px; right:12px; bottom:22px; }
+.fly-ctrls{ display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+.fly-ctrls label{ font-size:12.5px; color:var(--text-dim); display:flex; gap:6px; align-items:center; }
+.fly-ctrls select{ font:inherit; font-size:13px; color:var(--text); background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:5px 8px; }
+.fly-ctrls input[type=range]{ accent-color:var(--accent); width:110px; }
+.fly-play{ min-width:96px; }
+#flyProf{ display:block; width:100%; height:80px; margin-top:8px; cursor:pointer; touch-action:none; }
+.fly-note{ font-size:11.5px; color:var(--text-dim); margin-top:6px; }
+.fly-ctrls .fly-note{ margin:0; }
+.fly-msg{ position:absolute; left:50%; top:45%; transform:translate(-50%,-50%); max-width:min(420px, calc(100vw - 40px)); text-align:center; }
+.fly-dot{ width:16px; height:16px; border-radius:50%; background:#fff; border:4px solid #ff5f7e; box-shadow:0 0 0 3px rgba(0,0,0,.35); }
+@media (max-width:700px){
+  .fly-top{ flex-direction:column; } .fly-title{ max-width:100%; } .fly-hud{ margin-left:0; grid-template-columns:repeat(2, auto); } .fly-hud b{ font-size:15px; }
+  .popup-fly-btn .fly-lbl, #fichaFly .fly-lbl{ display:none; }
+  .fly-close{ position:fixed; right:10px; top:12px; } .fly-overlay .maplibregl-ctrl-top-right{ top:54px; }
+  .fly-ctrls input[type=range]{ width:80px; } #flyProf{ height:60px; } .fly-bottom > .fly-note{ display:none; }
+}
 .modal{ width:320px; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:18px; }
 .modal select, .modal input[type=text]{ background:var(--panel); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:8px 10px; font:inherit; font-size:13.5px; }
 .spinner{ width:20px; height:20px; border:3px solid var(--line); border-top-color:var(--accent); border-radius:50%; animation:spin .8s linear infinite; flex:0 0 auto; }
@@ -619,9 +649,10 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
   /* Ventana de la ruta compacta */
   .elev-panel{ max-height:58vh; overflow-y:auto; padding:8px 10px 6px; }
   .rp-head{ gap:8px; }
-  .rp-id{ order:1; flex:1 1 0; min-width:0; }
-  .rp-actions{ order:2; gap:4px; }
-  .rp-actions button{ padding:5px 7px; }
+  .rp-id{ order:1; flex:1 1 100%; min-width:0; }   /* (0.102) el nombre en su propia línea y los botones debajo */
+  .rp-actions{ order:2; gap:4px; flex:1 1 100%; margin-left:0; flex-wrap:wrap; }
+  .rp-actions .elev-close-btn{ margin-left:auto; }
+  .rp-actions button{ padding:5px 7px; white-space:nowrap; }
   .rp-actions select{ max-width:92px; }
   .rp-stats{ order:3; flex:1 1 100%; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   .rp-stat{ min-width:52px; padding:3px 7px; }
@@ -918,11 +949,41 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <div id="sitesBody"></div>
     </div>
   </div>
+  <div class="fly-overlay hidden" id="flyModal" role="dialog" aria-label="3D">
+    <div id="flyMap"></div>
+    <div class="fly-top">
+      <div class="fly-card fly-title"><b id="flyName"></b><span id="flySub"></span></div>
+      <div class="fly-card fly-hud">
+        <div><span>Km</span><b id="flyKm">0</b></div>
+        <div><span data-i18n="fly_ele">Altitud</span><b id="flyEle">—</b></div>
+        <div><span data-i18n="fly_up">Desnivel +</span><b id="flyUp">0 m</b></div>
+        <div><span data-i18n="fly_time">Tiempo</span><b id="flyT">—</b></div>
+      </div>
+      <button class="fly-card fly-close" id="flyClose" data-i18n-title="close" title="Cerrar">✕</button>
+    </div>
+    <div class="fly-card fly-bottom">
+      <div class="fly-ctrls">
+        <button class="primary fly-play" id="flyPlay">▶ Volar</button>
+        <button class="ghost" id="flyRestart" data-i18n-title="fly_restart" title="Volver al principio">⏮</button>
+        <label><span data-i18n="fly_speed">Velocidad</span> <select id="flySpeed">
+          <option value="0.08" data-i18n="fly_sp0">Muy lenta</option><option value="0.15" data-i18n="fly_sp1">Lenta</option><option value="0.3" data-i18n="fly_sp2">Normal</option><option value="0.6" data-i18n="fly_sp3">Rápida</option><option value="1.2" data-i18n="fly_sp4">Muy rápida</option></select></label>
+        <label><span data-i18n="fly_cam">Cámara</span> <select id="flyCam">
+          <option value="near" data-i18n="fly_cam_near">Cerca</option><option value="mid" data-i18n="fly_cam_mid">Media</option><option value="far" data-i18n="fly_cam_far">Lejos</option><option value="top" data-i18n="fly_cam_top">Desde arriba</option></select></label>
+        <label><span data-i18n="fly_base">Fondo</span> <select id="flyBase">
+          <option value="sat" data-i18n="capa_satelite">Satélite</option><option value="topo" data-i18n="capa_topo">Topográfico</option><option value="cyclosm" data-i18n="capa_ciclista">Ciclista</option><option value="osm" data-i18n="capa_osm">OpenStreetMap</option></select></label>
+        <label><span data-i18n="fly_exag">Relieve</span> <input type="range" id="flyExag" min="1" max="2.5" step="0.1" value="1.4"><b id="flyExagV">×1,4</b></label>
+        <span class="fly-note" id="flyDur"></span>
+      </div>
+      <svg id="flyProf" viewBox="0 0 1000 100" preserveAspectRatio="none"></svg>
+      <div class="fly-note" data-i18n="fly_hint">Pincha o arrastra sobre el perfil para ir a ese punto · Espacio: volar o parar · Mientras vuela puedes girar la vista con el ratón.</div>
+    </div>
+    <div class="fly-card fly-msg hidden" id="flyMsg"></div>
+  </div>
   <div class="modal-overlay hidden" id="fichaModal">
     <div class="modal sites-modal ficha-modal">
       <div class="stats-head">
         <div style="min-width:0; flex:1 1 0;"><h3 id="fichaTitle" style="margin:0;"></h3><div id="fichaSub" class="ficha-sub"></div></div>
-        <div class="stats-controls"><button class="ghost" id="fichaShare" data-i18n="ficha_share" data-i18n-title="ficha_share_tip">Compartir</button><button class="ghost" id="fichaClose">✕</button></div>
+        <div class="stats-controls"><button class="ghost" id="fichaFly" data-i18n-title="fly_tip" title="Sobrevolar la ruta en 3D, sobre el relieve">✈<span class="fly-lbl" data-i18n="fly_lbl">Sobrevolar</span></button><button class="ghost" id="fichaShare" data-i18n="ficha_share" data-i18n-title="ficha_share_tip">Compartir</button><button class="ghost" id="fichaClose">✕</button></div>
       </div>
       <div id="fichaBody"></div>
     </div>
@@ -1444,6 +1505,14 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       set_detail_note_normal: "Sigue el recorrido con 5 m de margen y deja como mucho 100 m entre puntos. Copias de seguridad más pequeñas.",
       set_detail_note_alto: "Sigue el recorrido con 3 m de margen y deja como mucho 50 m entre puntos. Buen equilibrio entre precisión y tamaño.",
       set_detail_note_max: "Guarda todos los puntos del GPX. La copia de seguridad ocupa unas 2–3 veces más que en Alto.",
+      fly_btn: "✈ Sobrevolar", fly_lbl: "Sobrevolar", fly_tip: "Sobrevolar la ruta en 3D, sobre el relieve", fly_play: "▶ Volar", fly_pause: "⏸ Pausa", fly_restart: "Volver al principio",
+      fly_speed: "Velocidad", fly_sp0: "Muy lenta", fly_sp1: "Lenta", fly_sp2: "Normal", fly_sp3: "Rápida", fly_sp4: "Muy rápida",
+      fly_cam: "Cámara", fly_cam_near: "Cerca", fly_cam_mid: "Media", fly_cam_far: "Lejos", fly_cam_top: "Desde arriba", fly_base: "Fondo", fly_exag: "Relieve",
+      fly_ele: "Altitud", fly_up: "Desnivel +", fly_time: "Tiempo", fly_dur: d => `El vuelo dura unos ${d}`,
+      fly_hint: "Pincha o arrastra sobre el perfil para ir a ese punto · Espacio: volar o parar · Mientras vuela puedes girar la vista con el ratón.",
+      fly_loading: "Cargando el mapa 3D…", fly_err_lib: "No se pudo cargar el mapa 3D. Comprueba la conexión a internet y vuelve a intentarlo.",
+      fly_err_webgl: "Este navegador no puede mostrar mapas en 3D (WebGL desactivado o no disponible).", fly_err_dem: "No se pudo cargar el relieve (servidor de AWS). Se ve el mapa sin relieve.",
+      fly_no_pts: "Esta ruta no tiene puntos suficientes para sobrevolarla.",
       ficha_btn: "Ficha", ficha_btn_tip: "Ficha de la ruta: todo lo que se sabe de ella", ficha_btn_tip2: "Ficha de la ruta: todo lo que se sabe de ella (también con doble clic sobre la ruta)", ficha_moving: "En movimiento", ficha_total: "Tiempo total",
       ficha_stopped: d => `parado ${d}`, ficha_between: (a,b) => `entre ${a} y ${b} m`, ficha_with_tip: "Cambiar quién fue", ficha_badge_gain: g => `⛰️ <b>+${g} m</b>`, ficha_badge_new: n => `🧭 <b>${n}</b> por primera vez`, ficha_idx_note: "km equivalentes",
       ficha_rank_km_year: (r,y) => `<b>${r}ª</b> más larga de ${y}`, ficha_rank_gain_year: (r,y) => `<b>${r}ª</b> con más desnivel de ${y}`, ficha_rank_speed_year: (r,y) => `<b>${r}ª</b> más rápida de ${y}`,
@@ -1796,6 +1865,14 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       set_detail_note_normal: "Follows the course within 5 m and leaves at most 100 m between points. Smaller backups.",
       set_detail_note_alto: "Follows the course within 3 m and leaves at most 50 m between points. A good balance between precision and size.",
       set_detail_note_max: "Keeps every point in the GPX. Backups take about 2–3 times as much as on High.",
+      fly_btn: "✈ Fly over", fly_lbl: "Fly over", fly_tip: "Fly over the route in 3D, over the terrain", fly_play: "▶ Fly", fly_pause: "⏸ Pause", fly_restart: "Back to the start",
+      fly_speed: "Speed", fly_sp0: "Very slow", fly_sp1: "Slow", fly_sp2: "Normal", fly_sp3: "Fast", fly_sp4: "Very fast",
+      fly_cam: "Camera", fly_cam_near: "Close", fly_cam_mid: "Medium", fly_cam_far: "Far", fly_cam_top: "From above", fly_base: "Background", fly_exag: "Relief",
+      fly_ele: "Altitude", fly_up: "Gain", fly_time: "Time", fly_dur: d => `The flight takes about ${d}`,
+      fly_hint: "Click or drag on the profile to jump to that point · Space: fly or stop · While flying you can turn the view with the mouse.",
+      fly_loading: "Loading the 3D map…", fly_err_lib: "The 3D map could not be loaded. Check your internet connection and try again.",
+      fly_err_webgl: "This browser can't show 3D maps (WebGL is off or unavailable).", fly_err_dem: "The terrain could not be loaded (AWS server). The map is shown without relief.",
+      fly_no_pts: "This route doesn't have enough points to fly over it.",
       ficha_btn: "Details", ficha_btn_tip: "Route details: everything known about it", ficha_btn_tip2: "Route details: everything known about it (also by double-clicking the route)", ficha_moving: "Moving", ficha_total: "Total time",
       ficha_stopped: d => `stopped ${d}`, ficha_between: (a,b) => `between ${a} and ${b} m`, ficha_with_tip: "Change who came", ficha_badge_gain: g => `⛰️ <b>+${g} m</b>`, ficha_badge_new: n => `🧭 <b>${n}</b> for the first time`, ficha_idx_note: "equivalent km",
       ficha_rank_km_year: (r,y) => `<b>#${r}</b> longest of ${y}`, ficha_rank_gain_year: (r,y) => `<b>#${r}</b> most climbing of ${y}`, ficha_rank_speed_year: (r,y) => `<b>#${r}</b> fastest of ${y}`,
@@ -3125,6 +3202,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <div class="rp-terrain">${terrain}</div>
       <div class="rp-actions">
         <button class="primary popup-ficha-btn" data-id="${t.id}" title="${tr("ficha_btn_tip2")}">ⓘ ${tr("ficha_btn")}</button>
+        <button class="ghost popup-fly-btn" data-id="${t.id}" title="${tr("fly_tip")}">✈<span class="fly-lbl">${tr("fly_lbl")}</span></button>
         <select class="popup-type-select" data-id="${t.id}" title="${tr("rp_type")}">${typeOptionsHtml(t.type)}</select>
         <input type="text" class="popup-type-new hidden" data-id="${t.id}" placeholder="${tr("new_type_ph")}">
         ${PEOPLE.length ? `<button class="ghost popup-people-btn" data-id="${escH(t.id)}" title="${escH(tr("pp_btn_tip"))}" aria-label="${escH(tr("pp_btn_tip"))}">👥</button>` : ""}
@@ -4207,6 +4285,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <ul>
         <li>El <strong>icono de capas</strong> (arriba a la derecha) cambia el fondo del mapa y enciende o apaga las rutas y la capa de densidad (heatmap).</li>
         <li>Donde se juntan varias rutas, las <strong>más recientes se pintan encima</strong>; la que pinchas queda siempre por encima de todas.</li>
+        <li><strong>Sobrevolar</strong> (✈, en la ventana de la ruta y en su Ficha): abre la ruta en 3D, sobre el relieve, y la cámara la recorre como en Google Earth. Puedes elegir la velocidad, la cámara (cerca, media, lejos o desde arriba), el fondo (satélite, topográfico, ciclista u OpenStreetMap) y cuánto se exagera el relieve, y saltar a cualquier punto pinchando en el perfil. La barra espaciadora vuela o para; Escape lo cierra. Necesita conexión: la primera vez descarga el mapa 3D (MapLibre).</li>
         <li><strong>Pincha una ruta</strong> y se abre abajo su ventana: nombre, fecha y tipo; km, desnivel, tiempo, velocidad e índice de dificultad; el terreno; y los botones para cambiar el tipo, ver su <strong>Ficha</strong> (el primer botón; también con doble clic sobre la ruta), renombrar (✎), analizar el terreno (↻), borrarla de la app (🗑) y cerrar (✕).</li>
         <li>La <strong>Ficha</strong> junta todo lo que se sabe de la ruta: km, desnivel (y entre qué altitudes), tiempo en movimiento y total (y parado) e índice; al lado, un círculo con el reparto del terreno (% y km de asfalto, pista y senda); y debajo sus logros: 🏆 puestos (por ejemplo «3ª más larga de 2024»), ⛰ desnivel de 1.000 m o más y 🧭 cuántas subidas, bajadas o tramos hiciste por primera vez. Debajo, <strong>por dónde pasaste</strong>, en orden: las subidas y bajadas de Sitios y los tramos de Caminos y sendas, con el km, el tiempo desde la salida, tu tiempo y su puesto entre todas las veces (las subidas casi iguales a altos cercanos van en una fila). Encima de la lista, un <strong>mapa pequeño</strong> (con el mismo fondo que el mapa grande) y el <strong>perfil</strong> con cada trozo coloreado: al pasar el ratón (o el dedo) por el perfil ves el km, la altitud y la hora, dónde estás en el mapa pequeño y qué filas corresponden; al pasar el ratón por una fila, su trozo se ilumina en el perfil y en el mapa pequeño. Pincha una fila para verla marcada en el mapa grande. Al bajar por la lista, el mapa pequeño y el perfil se quedan fijos arriba para que no los pierdas de vista (en el móvil, solo el mapa). Con <em>Compartir</em> (arriba) guardas la ficha como página web, un archivo .html que puedes enviar: quien lo abra ve los datos, el mapa con su fondo (necesita internet), el perfil y la lista, enlazados como aquí, y un botón <em>Descargar GPX</em> con el recorrido, sus altitudes y sus horas de paso. Las horas solo están en las rutas cargadas desde la versión 0.68 (la ficha muestra entonces la hora de salida junto a la fecha); para las anteriores, vuelve a cargar sus GPX: se actualizan conservando el nombre, el tipo y el terreno. Al final, las <strong>rutas parecidas</strong>: las que comparten más subidas, bajadas y tramos, cada una con un dibujo pequeño de su recorrido; pincha una para ver su ficha. Para ver por dónde pasa hay que haber buscado antes en Sitios y en Caminos y sendas. También se abre con ⓘ junto al nombre en la Tabla y en el Top 10, y junto a la fecha en las listas de veces de Sitios y de Caminos y sendas; al cerrarla vuelves a donde estabas.</li>
         <li><strong>Con quién</strong>: si has creado personas en ⚙ → Personas, el botón 👥 de la ventana de la ruta muestra unas chapas para marcar quién fue contigo, y la Ficha las muestra en la línea de la fecha («· con Eva ✎»; ✎ o 👥 despliega las chapas para cambiarlo). Debajo del tipo se lee «con Eva y Ari». Las personas no salen nunca en la ficha compartida.</li>
@@ -4307,6 +4386,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <ul style="margin-bottom:0;">
         <li>Tus rutas se guardan solo en este navegador y no se suben a ningún servidor; el análisis de terreno solo envía la zona, no la traza, y la búsqueda de nombres de Sitios solo las coordenadas de los altos y del inicio o final de sus subidas y bajadas; la de Caminos y sendas envía el trazado aproximado de cada tramo (un punto cada ~100 m), no tus rutas enteras. Si cambias de navegador o lo limpias, haz antes una copia de seguridad.</li>
         <li><strong>iPhone y iPad</strong>: Safari borra los datos de una web si pasas 7 días usándolo sin abrirla. Para no perder tus rutas, añade Hinterway a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y haz copias de seguridad; si al abrirla desde el icono no ves tus rutas, restaura allí la copia. La app avisa de esto una vez. En los demás navegadores (menos Firefox, que lo preguntaría) pide al navegador que no borre sus datos aunque falte espacio.</li>
+        <li>El <strong>sobrevuelo 3D</strong> pide el relieve a los servidores públicos de AWS (Terrain Tiles) y las imágenes del fondo a su proveedor, solo de la zona que se ve, como al mover el mapa; tu ruta no sale del navegador.</li>
         <li>Tu ubicación (botón de la diana, en el móvil) solo se usa para dibujar el punto en el mapa: no se guarda ni se envía a ningún sitio. Lo único que sale del móvil son las peticiones de los mosaicos del mapa de esa zona, como al mover el mapa a mano.</li>
         <li>Funciona en las versiones actuales de Chrome, Edge, Firefox y Safari, en ordenador y en móvil. Para los archivos .gz hace falta Chrome o Edge 80 o posterior, Firefox 113 o Safari 16.4. Grabar el nombre o el tipo en el propio GPX solo es posible en Chrome, Edge u Opera de ordenador. Se ha probado sobre todo en Chrome.</li>
       </ul>
@@ -4329,6 +4409,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <ul>
         <li>The <strong>layers icon</strong> (top right) changes the background map and turns the routes and the density layer (heatmap) on or off.</li>
         <li>Where several routes overlap, the <strong>most recent ones are drawn on top</strong>; the one you click always stays above all of them.</li>
+        <li><strong>Fly over</strong> (✈, in the route panel and in its Details): opens the route in 3D, over the terrain, and the camera follows it as in Google Earth. You can choose the speed, the camera (close, medium, far or from above), the background (satellite, topographic, cycling or OpenStreetMap) and how much the relief is exaggerated, and jump to any point by clicking on the profile. The space bar flies or stops; Escape closes it. It needs a connection: the first time it downloads the 3D map (MapLibre).</li>
         <li><strong>Click a route</strong> to open its panel at the bottom: name, date and type; km, gain, time, speed and difficulty index; terrain; and buttons to change the type, open its <strong>Details</strong> (the first button; also by double-clicking the route), rename (✎), analyze terrain (↻), remove it from the app (🗑) and close (✕).</li>
         <li><strong>Details</strong> gathers everything known about the route: km, gain (and between which altitudes), moving and total time (and stopped time) and index; next to them, a ring with the terrain split (% and km of asphalt, track and trail); and below, its achievements: 🏆 rankings (e.g. "#3 longest of 2024"), ⛰ gain of 1,000 m or more and 🧭 how many climbs, descents or stretches you did for the first time. Below, <strong>where you rode</strong>, in order: the climbs and descents from Places and the stretches from Tracks and trails, with the km, the time since the start, your time and its rank among all passes (nearly identical climbs to nearby tops share one row). Above the list, a <strong>small map</strong> (with the same background as the main map) and the <strong>profile</strong> with each stretch colored: hovering (or dragging a finger) over the profile shows the km, altitude and time, where you are on the small map and which rows match; hovering a row lights up its stretch on the profile and the small map. Click a row to see it marked on the main map. As you scroll down the list, the small map and the profile stay fixed at the top so you don't lose sight of them (on mobile, only the map). With <em>Share</em> (at the top) you save the details as a web page, an .html file you can send: whoever opens it sees the data, the map with its background (needs internet), the profile and the list, linked as here, and a <em>Download GPX</em> button with the track, its altitudes and its pass times. Times are only in routes loaded from version 0.68 on (the details then show the start time next to the date); for older ones, load their GPX files again: they are updated keeping the name, type and terrain. At the end, <strong>similar routes</strong>: those sharing the most climbs, descents and stretches, each with a small drawing of its course; click one to see its details. Places and Tracks and trails must have been searched first. It also opens with ⓘ next to the name in the Table and the Top 10, and next to the date in the lists of passes in Places and in Tracks and trails; closing it takes you back where you were.</li>
         <li><strong>Who with</strong>: if you have created people in ⚙ → People, the 👥 button in the route window shows chips to tick who came with you, and the Details show them on the date line (“· with Eva ✎”; ✎ or 👥 opens the chips to change it). Under the type you can read “with Eva and Ari”. People never appear in a shared details page.</li>
@@ -4429,6 +4510,7 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       <ul style="margin-bottom:0;">
         <li>Your routes are stored only in this browser and are not uploaded to any server; terrain analysis only sends the area, not the track, and the name lookup in Places only the coordinates of the tops and of where their climbs start or descents end; the one in Tracks and trails sends the approximate course of each stretch (one point every ~100 m), not your whole routes. If you switch or clear your browser, back up first.</li>
         <li><strong>iPhone and iPad</strong>: Safari deletes a website's data if you use it for 7 days without opening that site. To keep your routes, add Hinterway to your Home Screen (Share → Add to Home Screen) and make backups; if you don't see your routes when you open it from the icon, restore the backup there. The app warns about this once. In other browsers (except Firefox, which would ask you) it asks the browser not to delete its data even when space runs low.</li>
+        <li>The <strong>3D fly-over</strong> requests the terrain from public AWS servers (Terrain Tiles) and the background images from their provider, only for the area in view, as when you move the map; your route never leaves the browser.</li>
         <li>Your location (target button, on mobile) is only used to draw the dot on the map: it is not stored or sent anywhere. The only thing that leaves your phone is the map tile requests for that area, just as when you move the map by hand.</li>
         <li>It works in current versions of Chrome, Edge, Firefox and Safari, on desktop and mobile. .gz files need Chrome or Edge 80 or later, Firefox 113 or Safari 16.4. Writing the name or type into the GPX file itself is only possible in desktop Chrome, Edge or Opera. It has been tested mainly in Chrome.</li>
       </ul>
@@ -4444,24 +4526,24 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
   // ---------- Quiénes somos / About ----------
   // Versión de la app: se sube (0.4 → 0.5 → …) y se pone la fecha del día cada vez que se genera un HTML nuevo.
   // Versiones 0.x mientras la app no se publique.
-  const APP_VERSION = "0.101", APP_VERSION_DATE = "2026-11-29";
+  const APP_VERSION = "0.102", APP_VERSION_DATE = "2026-12-13";
   const APP_AUTHOR = "Angel Herrero", APP_EMAIL = "angelherreropla@gmail.com";
   const ABOUT_HTML = {
     es: () => `
       <p><strong>Hinterway</strong> es una aplicación para ver en un mapa todas tus rutas (GPX o TCX) a la vez, como un mapa de calor de por dónde has pasado, y analizarlas: filtros por nombre, fechas, zona, año, tipo, acompañantes, distancia, desnivel y dificultad; tabla, gráficos, récords, calendario y resumen anual; ficha, perfil y tipo de terreno de cada ruta; comparación de rutas; tus subidas y bajadas (Sitios) y los caminos y sendas que repites, con tus tiempos; grupos de actividad y personas.</p>
       <p><strong>Autor:</strong> ${APP_AUTHOR}<br>
       <strong>Contacto:</strong> <a href="mailto:${APP_EMAIL}" style="color:var(--accent-2);">${APP_EMAIL}</a></p>
-      <p><strong>Privacidad:</strong> tus rutas no salen de tu navegador: se leen y se guardan solo en este equipo, sin cuentas ni servidores propios. Las únicas consultas externas con datos de tus rutas son el análisis de terreno y la búsqueda de nombres de Sitios y de Caminos y sendas, que piden a servidores públicos de OpenStreetMap (Overpass: el principal, de FOSSGIS, y el espejo de VK Maps) los caminos y lugares con nombre de una zona, sin enviar tus rutas enteras (detalles en Info → Ayuda, apartado 10). Los fondos de mapa se descargan de los servidores de cada proveedor, y las librerías y la tipografía, de cdnjs y Google Fonts.</p>
+      <p><strong>Privacidad:</strong> tus rutas no salen de tu navegador: se leen y se guardan solo en este equipo, sin cuentas ni servidores propios. Las únicas consultas externas con datos de tus rutas son el análisis de terreno y la búsqueda de nombres de Sitios y de Caminos y sendas, que piden a servidores públicos de OpenStreetMap (Overpass: el principal, de FOSSGIS, y el espejo de VK Maps) los caminos y lugares con nombre de una zona, sin enviar tus rutas enteras (detalles en Info → Ayuda, apartado 10). Los fondos de mapa se descargan de los servidores de cada proveedor, y las librerías y la tipografía, de cdnjs, jsDelivr y Google Fonts. El sobrevuelo 3D pide el relieve de la zona a los servidores públicos de AWS.</p>
       <p><strong>Navegadores:</strong> versiones actuales de Chrome, Edge, Firefox y Safari, en ordenador y móvil (detalles en Info → Ayuda).</p>
-      <p><strong>Créditos:</strong> datos de mapa © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:var(--accent-2);">OpenStreetMap</a> (licencia ODbL); análisis de terreno con la API Overpass; capas de <a href="https://opentopomap.org" target="_blank" rel="noopener" style="color:var(--accent-2);">OpenTopoMap</a>, <a href="https://www.cyclosm.org" target="_blank" rel="noopener" style="color:var(--accent-2);">CyclOSM</a> y Esri (satélite); mapa con Leaflet y Leaflet.heat; gráficos con Chart.js.</p>
+      <p><strong>Créditos:</strong> datos de mapa © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:var(--accent-2);">OpenStreetMap</a> (licencia ODbL); análisis de terreno con la API Overpass; capas de <a href="https://opentopomap.org" target="_blank" rel="noopener" style="color:var(--accent-2);">OpenTopoMap</a>, <a href="https://www.cyclosm.org" target="_blank" rel="noopener" style="color:var(--accent-2);">CyclOSM</a> y Esri (satélite); mapa con Leaflet y Leaflet.heat; sobrevuelo 3D con <a href="https://maplibre.org" target="_blank" rel="noopener" style="color:var(--accent-2);">MapLibre GL JS</a> y relieve de Mapzen / Tilezen (AWS Open Data); gráficos con Chart.js.</p>
       <p style="margin-bottom:0; color:var(--text-dim);">Versión ${APP_VERSION} · ${APP_VERSION_DATE}</p>`,
     en: () => `
       <p><strong>Hinterway</strong> is an app to see all your routes (GPX or TCX) on one map at once, as a heatmap of where you have been, and analyze them: filters by name, dates, area, year, type, companions, distance, elevation gain and difficulty; table, charts, records, calendar and year in review; each route's details, elevation profile and terrain type; route comparison; your climbs and descents (Places) and the tracks and trails you repeat, with your times; activity groups and people.</p>
       <p><strong>Author:</strong> ${APP_AUTHOR}<br>
       <strong>Contact:</strong> <a href="mailto:${APP_EMAIL}" style="color:var(--accent-2);">${APP_EMAIL}</a></p>
-      <p><strong>Privacy:</strong> your routes never leave your browser: they are read and stored only on this device, with no accounts or servers of our own. The only external requests involving your routes are the terrain analysis and the name search in Places and in Tracks and trails, which ask public OpenStreetMap servers (Overpass: the main one, run by FOSSGIS, and the VK Maps mirror) for the ways and named places in an area, without sending your whole routes (details in Info → Help, section 10). Map backgrounds are downloaded from each provider's servers, and the libraries and font from cdnjs and Google Fonts.</p>
+      <p><strong>Privacy:</strong> your routes never leave your browser: they are read and stored only on this device, with no accounts or servers of our own. The only external requests involving your routes are the terrain analysis and the name search in Places and in Tracks and trails, which ask public OpenStreetMap servers (Overpass: the main one, run by FOSSGIS, and the VK Maps mirror) for the ways and named places in an area, without sending your whole routes (details in Info → Help, section 10). Map backgrounds are downloaded from each provider's servers, and the libraries and font from cdnjs, jsDelivr and Google Fonts. The 3D fly-over requests the terrain of the area from public AWS servers.</p>
       <p><strong>Browsers:</strong> current versions of Chrome, Edge, Firefox and Safari, on desktop and mobile (details in Info → Help).</p>
-      <p><strong>Credits:</strong> map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:var(--accent-2);">OpenStreetMap</a> contributors (ODbL license); terrain analysis with the Overpass API; layers from <a href="https://opentopomap.org" target="_blank" rel="noopener" style="color:var(--accent-2);">OpenTopoMap</a>, <a href="https://www.cyclosm.org" target="_blank" rel="noopener" style="color:var(--accent-2);">CyclOSM</a> and Esri (satellite); map built with Leaflet and Leaflet.heat; charts with Chart.js.</p>
+      <p><strong>Credits:</strong> map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:var(--accent-2);">OpenStreetMap</a> contributors (ODbL license); terrain analysis with the Overpass API; layers from <a href="https://opentopomap.org" target="_blank" rel="noopener" style="color:var(--accent-2);">OpenTopoMap</a>, <a href="https://www.cyclosm.org" target="_blank" rel="noopener" style="color:var(--accent-2);">CyclOSM</a> and Esri (satellite); map built with Leaflet and Leaflet.heat; 3D fly-over with <a href="https://maplibre.org" target="_blank" rel="noopener" style="color:var(--accent-2);">MapLibre GL JS</a> and terrain from Mapzen / Tilezen (AWS Open Data); charts with Chart.js.</p>
       <p style="margin-bottom:0; color:var(--text-dim);">Version ${APP_VERSION} · ${APP_VERSION_DATE}</p>`,
   };
   function renderAbout(){
@@ -5023,6 +5105,8 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
       deleteTrack(e.target.dataset.id);
     } else if(e.target.matches(".popup-ficha-btn")){
       openFicha(e.target.dataset.id, null);
+    } else if(e.target.closest(".popup-fly-btn")){
+      openFlyover(e.target.closest(".popup-fly-btn").dataset.id);
     } else if(e.target.matches(".popup-people-btn")){
       const row = document.querySelector(`.popup-people-row[data-id="${CSS.escape(e.target.dataset.id)}"]`);
       if(row) row.classList.toggle("hidden");
@@ -7865,6 +7949,199 @@ td.num input[type=checkbox], th input[type=checkbox]{ margin:0; }
     els("fichaModal").classList.remove("hidden");
     renderFicha();
   }
+  // ---------- sobrevuelo 3D (0.102) ----------
+  // Vista a pantalla completa con MapLibre GL (WebGL): la cámara sigue la ruta sobre el relieve.
+  // La librería solo se descarga la primera vez que se abre. Relieve: AWS Terrain Tiles (terrarium).
+  const FLY_LIB = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl";
+  const FLY_DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+  const FLY_BASES = {
+    sat:    { tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], maxzoom:18, attribution:"Tiles © Esri, Maxar, Earthstar Geographics" },
+    topo:   { tiles:["a","b","c"].map(s => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`), maxzoom:17, attribution:"© OpenStreetMap contributors, SRTM | © OpenTopoMap (CC-BY-SA)" },
+    cyclosm:{ tiles:["a","b","c"].map(s => `https://${s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png`), maxzoom:20, attribution:"CyclOSM | © OpenStreetMap contributors" },
+    osm:    { tiles:["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], maxzoom:19, attribution:"© OpenStreetMap contributors" },
+  };
+  const FLY_CAM = { near:{ zoom:15.6, pitch:68, ahead:250 }, mid:{ zoom:14.6, pitch:62, ahead:450 }, far:{ zoom:13.6, pitch:55, ahead:800 }, top:{ zoom:14.2, pitch:0, ahead:450 } };
+  let FLY = (() => { try{ return { speed:0.3, cam:"mid", base:"sat", exag:1.4, ...JSON.parse(lsGet("heatmap-fly", "{}")) }; }catch(e){ return { speed:0.3, cam:"mid", base:"sat", exag:1.4 }; } })();
+  const flySave = () => lsSet("heatmap-fly", JSON.stringify(FLY));
+  let flyLibP = null, flyMap = null, flyR = null, flyPos = 0, flyPlaying = false, flyLast = 0, flyBearing = null, flyTurn = 0, flyMarker = null, flyLoaded = false;
+
+  function flyLoadLib(){
+    if(window.maplibregl) return Promise.resolve();
+    if(flyLibP) return flyLibP;
+    flyLibP = new Promise((res, rej) => {
+      const css = document.createElement("link"); css.rel = "stylesheet"; css.href = FLY_LIB + ".css"; document.head.appendChild(css);
+      const s = document.createElement("script"); s.src = FLY_LIB + ".js"; s.onload = () => window.maplibregl ? res() : rej(new Error("maplibre")); s.onerror = () => { flyLibP = null; s.remove(); rej(new Error("maplibre")); };
+      document.head.appendChild(s);
+    });
+    return flyLibP;
+  }
+  const flyWebGL = () => { try{ const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); }catch(e){ return false; } };
+  function flyMsg(txt){ const m = els("flyMsg"); m.textContent = txt || ""; m.classList.toggle("hidden", !txt); }
+
+  // puntos de la ruta cada ≥ 8 m: [lon, lat, ele, m desde el inicio, s desde la salida]
+  function flyRoute(t){
+    const P = t.profile || [], out = []; let lastE = null;
+    const firstE = P.find(p => p.ele != null); if(firstE) lastE = firstE.ele;
+    const d = (a, b) => Math.hypot((a[1]-b[1])*111195, (a[0]-b[0])*111195*Math.cos(a[1]*Math.PI/180));
+    const t0 = (P.find(p => p.t != null) || {}).t;
+    P.forEach(p => {
+      if(p.lat == null || p.lon == null) return;
+      if(p.ele != null) lastE = p.ele;
+      const q = [p.lon, p.lat, lastE != null ? lastE : 0, (p.km || 0) * 1000, p.t != null && t0 != null ? p.t - t0 : null];
+      if(!out.length || d(out[out.length-1], q) >= 8 || p === P[P.length-1]) out.push(q);
+    });
+    if(out.length < 2) return null;
+    const up = new Float64Array(out.length); let acc = 0, ref = out[0][2];
+    for(let i=1;i<out.length;i++){ const dd = out[i][2] - ref; if(Math.abs(dd) >= 3){ if(dd > 0) acc += dd; ref = out[i][2]; } up[i] = acc; }
+    return { t, pts:out, up, tot: out[out.length-1][3] - out[0][3], m0: out[0][3], hasT: out.some(q => q[4] != null) };
+  }
+  function flyAt(m){
+    const P = flyR.pts; m = Math.max(0, Math.min(flyR.tot, m)) + flyR.m0;
+    let lo = 0, hi = P.length-1; while(hi - lo > 1){ const mid = (lo+hi) >> 1; if(P[mid][3] <= m) lo = mid; else hi = mid; }
+    const a = P[lo], b = P[hi], f = b[3] > a[3] ? (m - a[3]) / (b[3] - a[3]) : 0;
+    return { lon:a[0]+(b[0]-a[0])*f, lat:a[1]+(b[1]-a[1])*f, ele:a[2]+(b[2]-a[2])*f, t: a[4] != null && b[4] != null ? a[4]+(b[4]-a[4])*f : null, up:flyR.up[lo] };
+  }
+  function flyBearingTo(a, b){
+    const r = Math.PI/180, y = Math.sin((b.lon-a.lon)*r) * Math.cos(b.lat*r);
+    const x = Math.cos(a.lat*r)*Math.sin(b.lat*r) - Math.sin(a.lat*r)*Math.cos(b.lat*r)*Math.cos((b.lon-a.lon)*r);
+    return (Math.atan2(y, x) / r + 360) % 360;
+  }
+  const flyAng = (a, b) => ((b - a + 540) % 360) - 180;
+  const flyHM = s => { s = Math.max(0, Math.round(s)); return Math.floor(s/3600) + ":" + String(Math.floor(s%3600/60)).padStart(2, "0"); };
+
+  function flyStyle(){
+    return { version:8,
+      sources:{
+        base:{ type:"raster", tileSize:256, ...FLY_BASES[FLY.base] || FLY_BASES.sat },
+        dem:{ type:"raster-dem", tiles:[FLY_DEM], encoding:"terrarium", tileSize:256, maxzoom:15, attribution:"Relieve / terrain: Mapzen · Tilezen (AWS Open Data)" },
+        hs:{ type:"raster-dem", tiles:[FLY_DEM], encoding:"terrarium", tileSize:256, maxzoom:15 },
+      },
+      layers:[
+        { id:"sky", type:"background", paint:{ "background-color":"#8fb3d9" } },
+        { id:"base", type:"raster", source:"base" },
+        { id:"hill", type:"hillshade", source:"hs", paint:{ "hillshade-exaggeration":0.25, "hillshade-shadow-color":"#1b2233" } },
+      ],
+      terrain:{ source:"dem", exaggeration:FLY.exag },
+    };
+  }
+  function flyGeo(){ return { type:"Feature", properties:{}, geometry:{ type:"LineString", coordinates:flyR.pts.map(p => [p[0], p[1]]) } }; }
+  function flyPaint(){
+    if(!flyMap || !flyMap.getLayer("route")) return;
+    const f = Math.max(0.00001, Math.min(0.99999, flyPos / flyR.tot));
+    flyMap.setPaintProperty("route", "line-gradient", ["step", ["line-progress"], "#ffd166", f, "#ff5f7e"]);
+  }
+  function flyAddRoute(){
+    if(!flyLoaded || !flyR) return;
+    if(flyMap.getSource("route")) flyMap.getSource("route").setData(flyGeo());
+    else {
+      flyMap.addSource("route", { type:"geojson", data:flyGeo(), lineMetrics:true });
+      flyMap.addLayer({ id:"route-case", type:"line", source:"route", layout:{ "line-join":"round", "line-cap":"round" }, paint:{ "line-color":"#ffffff", "line-width":7, "line-opacity":0.85 } });
+      flyMap.addLayer({ id:"route", type:"line", source:"route", layout:{ "line-join":"round", "line-cap":"round" }, paint:{ "line-width":4, "line-gradient":["step", ["line-progress"], "#ffd166", 0.00001, "#ff5f7e"] } });
+    }
+    flyPaint();
+  }
+  function flyOverview(){
+    const b = new maplibregl.LngLatBounds(); flyR.pts.forEach(p => b.extend([p[0], p[1]]));
+    const small = matchMedia("(max-width:700px)").matches;
+    flyMap.fitBounds(b, { padding: small ? { top:150, bottom:260, left:30, right:30 } : { top:110, bottom:210, left:60, right:60 }, pitch:50,
+      bearing:flyBearingTo(flyAt(0), flyAt(Math.min(flyR.tot, 1500))), duration:900 });
+  }
+  function flyHud(p){
+    els("flyKm").textContent = nf(flyPos/1000, 1) + " / " + nf(flyR.tot/1000, 1);
+    els("flyEle").textContent = nf(p.ele) + " m";
+    els("flyUp").textContent = nf(p.up) + " m";
+    els("flyT").textContent = p.t != null ? flyHM(p.t) : "—";
+    const c = els("flyProfCur"); if(c){ const x = 1000 * flyPos / flyR.tot; c.setAttribute("x1", x); c.setAttribute("x2", x); }
+  }
+  function flyProfile(){
+    const svg = els("flyProf"), W = 1000, H = 100, P = flyR.pts, E = P.map(p => p[2]);
+    const lo = Math.min(...E), hi = Math.max(...E), pad = (hi - lo)*0.1 + 5;
+    const X = m => W * (m - flyR.m0) / flyR.tot, Y = e => H - 4 - (H-10) * (e - lo + pad) / (hi - lo + 2*pad);
+    const step = Math.max(1, Math.floor(P.length / 600));
+    let d = `M0 ${H}`; for(let i=0;i<P.length;i+=step) d += ` L${X(P[i][3]).toFixed(1)} ${Y(E[i]).toFixed(1)}`; d += ` L${W} ${Y(E[E.length-1]).toFixed(1)} L${W} ${H} Z`;
+    svg.innerHTML = `<path d="${d}" fill="rgba(255,122,99,.28)" stroke="#ff7a63" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+      <text x="6" y="14" fill="#9aa6bd" font-size="11">${nf(hi)} m</text><text x="6" y="${H-6}" fill="#9aa6bd" font-size="11">${nf(lo)} m</text>
+      <line id="flyProfCur" x1="0" x2="0" y1="0" y2="${H}" stroke="#ffd166" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  }
+  function flyDur(){ const s = flyR.tot / 1000 / FLY.speed; els("flyDur").textContent = tr("fly_dur", s >= 60 ? Math.floor(s/60) + " min " + Math.round(s % 60) + " s" : Math.round(s) + " s"); }
+  function flyFrame(jump){
+    const p = flyAt(flyPos), c = FLY_CAM[FLY.cam] || FLY_CAM.mid, q = flyAt(flyPos + c.ahead);
+    const target = (q.lon === p.lon && q.lat === p.lat) ? (flyBearing ?? 0) : flyBearingTo(p, q);
+    if(flyBearing == null || jump) flyBearing = target;
+    else flyBearing = (flyBearing + flyAng(flyBearing, target) * 0.04 + 360) % 360;   // giro suave
+    flyMap.jumpTo({ center:[p.lon, p.lat], zoom:c.zoom, pitch:c.pitch, bearing: c.pitch ? (flyBearing + flyTurn) % 360 : 0 });
+    flyMarker.setLngLat([p.lon, p.lat]);
+    flyPaint(); flyHud(p);
+  }
+  function flyTick(ts){
+    if(!flyPlaying) return;
+    const dt = flyLast ? Math.min(0.25, (ts - flyLast) / 1000) : 0; flyLast = ts;
+    flyPos += FLY.speed * 1000 * dt;
+    if(flyPos >= flyR.tot){ flyPos = flyR.tot; flySetPlaying(false); }
+    flyFrame(false);
+    if(flyPlaying) requestAnimationFrame(flyTick);
+  }
+  function flySetPlaying(v){
+    flyPlaying = v; els("flyPlay").textContent = tr(v ? "fly_pause" : "fly_play");
+    if(v){ if(flyPos >= flyR.tot) flyPos = 0; flyLast = 0; flyTurn = 0; requestAnimationFrame(flyTick); }
+  }
+  async function openFlyover(id){
+    const t = tracks.find(x => x.id === id); if(!t) return;
+    const R = flyRoute(t); if(!R){ alert(tr("fly_no_pts")); return; }
+    flyR = R; flyPos = 0; flyBearing = null; flyPlaying = false;
+    els("flyModal").classList.remove("hidden");
+    els("flyName").textContent = t.name;
+    els("flySub").textContent = [fmtDate(t.date), fmtKm(flyR.tot/1000) + " km", "+" + nf(flyR.up[flyR.up.length-1]) + " m", flyR.hasT ? flyHM(flyR.pts[flyR.pts.length-1][4]) + " h" : ""].filter(Boolean).join(" · ");
+    els("flyPlay").textContent = tr("fly_play"); els("flyPlay").disabled = true;
+    els("flySpeed").value = String(FLY.speed); els("flyCam").value = FLY.cam; els("flyBase").value = FLY.base;
+    els("flyExag").value = FLY.exag; els("flyExagV").textContent = "×" + nf(FLY.exag, 1);
+    flyProfile(); flyDur(); flyHud(flyAt(0));
+    if(!flyWebGL()){ flyMsg(tr("fly_err_webgl")); return; }
+    if(!window.maplibregl) flyMsg(tr("fly_loading"));
+    try{ await flyLoadLib(); }catch(e){ flyMsg(tr("fly_err_lib")); return; }
+    if(els("flyModal").classList.contains("hidden") || flyR !== R) return;   // se cerró mientras cargaba
+    flyMsg("");
+    if(!flyMap){
+      flyMap = new maplibregl.Map({ container:"flyMap", style:flyStyle(), center:[R.pts[0][0], R.pts[0][1]], zoom:12, pitch:55, maxPitch:80, attributionControl:{ compact:true } });
+      flyMap.addControl(new maplibregl.NavigationControl({ visualizePitch:true }), "top-right");
+      const dot = document.createElement("div"); dot.className = "fly-dot";
+      flyMarker = new maplibregl.Marker({ element:dot });
+      flyMap.on("load", () => { flyLoaded = true; flyAddRoute(); flyOverview(); els("flyPlay").disabled = false; });
+      flyMap.on("rotate", e => { if(e.originalEvent && flyPlaying) flyTurn = (flyMap.getBearing() - flyBearing + 360) % 360; });
+      flyMap.on("error", e => { const u = String((e && e.error && (e.error.url || e.error.message)) || ""); if(/terrarium|elevation-tiles/.test(u)) flyMsg(tr("fly_err_dem")); });
+    } else {
+      flyMap.resize(); flyAddRoute(); flyOverview(); els("flyPlay").disabled = !flyLoaded;
+    }
+    flyMarker.setLngLat([R.pts[0][0], R.pts[0][1]]).addTo(flyMap);
+  }
+  function closeFlyover(){
+    if(els("flyModal").classList.contains("hidden")) return;
+    flyPlaying = false; els("flyModal").classList.add("hidden"); flyMsg("");
+  }
+  els("flyClose").addEventListener("click", closeFlyover);
+  els("flyPlay").addEventListener("click", () => { if(flyR && flyMap && flyLoaded) flySetPlaying(!flyPlaying); });
+  els("flyRestart").addEventListener("click", () => { if(!flyLoaded) return; flyPos = 0; flyBearing = null; flyFrame(true); });
+  els("flySpeed").addEventListener("change", e => { FLY.speed = +e.target.value; flySave(); flyDur(); });
+  els("flyCam").addEventListener("change", e => { FLY.cam = e.target.value; flySave(); if(flyLoaded && !flyPlaying) flyFrame(true); });
+  els("flyBase").addEventListener("change", e => {
+    FLY.base = e.target.value; flySave(); if(!flyLoaded) return;
+    flyMap.removeLayer("base"); flyMap.removeSource("base");
+    flyMap.addSource("base", { type:"raster", tileSize:256, ...FLY_BASES[FLY.base] }); flyMap.addLayer({ id:"base", type:"raster", source:"base" }, "hill");
+  });
+  els("flyExag").addEventListener("input", e => { FLY.exag = +e.target.value; els("flyExagV").textContent = "×" + nf(FLY.exag, 1); flySave(); if(flyLoaded) flyMap.setTerrain({ source:"dem", exaggeration:FLY.exag }); });
+  (() => {
+    const prof = els("flyProf");
+    const seek = e => { if(!flyLoaded) return; const r = prof.getBoundingClientRect(); flyPos = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * flyR.tot; flyBearing = null; flyFrame(true); };
+    prof.addEventListener("pointerdown", e => { prof.setPointerCapture(e.pointerId); seek(e); });
+    prof.addEventListener("pointermove", e => { if(e.buttons) seek(e); });
+  })();
+  // con el sobrevuelo abierto, Escape solo lo cierra a él y la barra espaciadora vuela o para
+  window.addEventListener("keydown", e => {
+    if(els("flyModal").classList.contains("hidden")) return;
+    if(e.key === "Escape"){ e.stopImmediatePropagation(); e.preventDefault(); closeFlyover(); }
+    else if(e.code === "Space" && !/^(SELECT|BUTTON|TEXTAREA)$/.test(e.target.tagName) && !(e.target.tagName === "INPUT" && e.target.type !== "range")){ e.preventDefault(); e.stopImmediatePropagation(); if(flyLoaded) flySetPlaying(!flyPlaying); }
+  }, true);
+  els("fichaFly").addEventListener("click", () => { if(fichaId) openFlyover(fichaId); });
   function closeFicha(){
     if(els("fichaModal").classList.contains("hidden")) return;
     els("fichaModal").classList.add("hidden");
